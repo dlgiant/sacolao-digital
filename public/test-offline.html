@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste Offline - Super Sacolão</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f7f7f7;
+        }
+        .test-container {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #16a34a;
+            margin-bottom: 24px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 6px;
+            border-left: 4px solid #16a34a;
+        }
+        .status {
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin: 8px 0;
+            font-weight: 500;
+        }
+        .online {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .offline {
+            background: #fed7aa;
+            color: #92400e;
+        }
+        button {
+            background: #16a34a;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        button:hover {
+            background: #15803d;
+        }
+        .cache-info {
+            background: #eff6ff;
+            padding: 12px;
+            border-radius: 4px;
+            margin-top: 12px;
+            font-size: 14px;
+        }
+        .log-entry {
+            padding: 6px;
+            margin: 4px 0;
+            background: white;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        #serviceWorkerStatus {
+            margin-top: 12px;
+            padding: 12px;
+            background: #f3f4f6;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🧪 Teste de Funcionalidade Offline</h1>
+        
+        <div class="test-section">
+            <h2>📡 Status da Conexão</h2>
+            <div id="connectionStatus" class="status"></div>
+            <button onclick="toggleOffline()">Simular Offline (DevTools)</button>
+            <button onclick="window.location.reload()">Recarregar Página</button>
+        </div>
+
+        <div class="test-section">
+            <h2>⚙️ Service Worker</h2>
+            <div id="serviceWorkerStatus"></div>
+            <button onclick="registerSW()">Registrar Service Worker</button>
+            <button onclick="unregisterSW()">Desregistrar Service Worker</button>
+            <button onclick="clearAllCaches()">Limpar Todos os Caches</button>
+        </div>
+
+        <div class="test-section">
+            <h2>💾 Cache Status</h2>
+            <div id="cacheStatus" class="cache-info">Verificando caches...</div>
+            <button onclick="checkCaches()">Verificar Caches</button>
+            <button onclick="cacheTestData()">Adicionar Dados de Teste ao Cache</button>
+        </div>
+
+        <div class="test-section">
+            <h2>🗄️ IndexedDB</h2>
+            <div id="indexedDBStatus" class="cache-info">Verificando IndexedDB...</div>
+            <button onclick="checkIndexedDB()">Verificar IndexedDB</button>
+            <button onclick="addTestProducts()">Adicionar Produtos de Teste</button>
+        </div>
+
+        <div class="test-section">
+            <h2>📝 Log de Eventos</h2>
+            <div id="eventLog" style="max-height: 200px; overflow-y: auto;"></div>
+            <button onclick="clearLog()">Limpar Log</button>
+        </div>
+
+        <div class="test-section">
+            <h2>🧪 Testes de Contexto Brasileiro</h2>
+            <button onclick="testWhatsApp()">Testar WhatsApp</button>
+            <button onclick="testSeasonalProducts()">Verificar Produtos Sazonais</button>
+            <button onclick="testPriceFormat()">Testar Formato de Preços (R$)</button>
+            <button onclick="window.open('/offline', '_blank')">Abrir Página Offline</button>
+        </div>
+    </div>
+
+    <script>
+        function logEvent(message, type = 'info') {
+            const log = document.getElementById('eventLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString('pt-BR');
+            entry.textContent = `[${time}] ${message}`;
+            entry.style.color = type === 'error' ? '#dc2626' : type === 'success' ? '#16a34a' : '#1f2937';
+            log.insertBefore(entry, log.firstChild);
+        }
+
+        function updateConnectionStatus() {
+            const status = document.getElementById('connectionStatus');
+            const isOnline = navigator.onLine;
+            status.className = `status ${isOnline ? 'online' : 'offline'}`;
+            status.textContent = isOnline ? '✅ Online - Conectado à Internet' : '❌ Offline - Sem conexão';
+            logEvent(`Status: ${isOnline ? 'Online' : 'Offline'}`);
+        }
+
+        async function registerSW() {
+            try {
+                const registration = await navigator.serviceWorker.register('/sw.js');
+                logEvent('Service Worker registrado com sucesso', 'success');
+                checkServiceWorker();
+            } catch (error) {
+                logEvent(`Erro ao registrar SW: ${error.message}`, 'error');
+            }
+        }
+
+        async function unregisterSW() {
+            try {
+                const registrations = await navigator.serviceWorker.getRegistrations();
+                for (let registration of registrations) {
+                    await registration.unregister();
+                }
+                logEvent('Service Worker desregistrado', 'success');
+                checkServiceWorker();
+            } catch (error) {
+                logEvent(`Erro ao desregistrar SW: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkServiceWorker() {
+            const status = document.getElementById('serviceWorkerStatus');
+            if ('serviceWorker' in navigator) {
+                const registrations = await navigator.serviceWorker.getRegistrations();
+                if (registrations.length > 0) {
+                    const reg = registrations[0];
+                    status.innerHTML = `
+                        <strong>✅ Service Worker Ativo</strong><br>
+                        Escopo: ${reg.scope}<br>
+                        Estado: ${reg.active ? 'Ativo' : 'Inativo'}
+                    `;
+                } else {
+                    status.innerHTML = '<strong>❌ Service Worker não registrado</strong>';
+                }
+            } else {
+                status.innerHTML = '<strong>⚠️ Service Worker não suportado neste navegador</strong>';
+            }
+        }
+
+        async function checkCaches() {
+            try {
+                const cacheNames = await caches.keys();
+                const status = document.getElementById('cacheStatus');
+                
+                if (cacheNames.length === 0) {
+                    status.innerHTML = '❌ Nenhum cache encontrado';
+                    return;
+                }
+
+                let html = '<strong>Caches encontrados:</strong><br>';
+                for (const name of cacheNames) {
+                    const cache = await caches.open(name);
+                    const keys = await cache.keys();
+                    html += `📦 ${name}: ${keys.length} items<br>`;
+                }
+                status.innerHTML = html;
+                logEvent(`${cacheNames.length} caches encontrados`);
+            } catch (error) {
+                logEvent(`Erro ao verificar caches: ${error.message}`, 'error');
+            }
+        }
+
+        async function clearAllCaches() {
+            try {
+                const cacheNames = await caches.keys();
+                await Promise.all(cacheNames.map(name => caches.delete(name)));
+                logEvent('Todos os caches foram limpos', 'success');
+                checkCaches();
+            } catch (error) {
+                logEvent(`Erro ao limpar caches: ${error.message}`, 'error');
+            }
+        }
+
+        async function cacheTestData() {
+            try {
+                const cache = await caches.open('sacolao-products-v2');
+                const testData = {
+                    products: [
+                        { id: '1', name: 'Banana Prata', price: 4.99, emoji: '🍌' },
+                        { id: '2', name: 'Maçã Gala', price: 6.99, emoji: '🍎' },
+                        { id: '3', name: 'Laranja Pera', price: 3.99, emoji: '🍊' },
+                        { id: '4', name: 'Abacaxi', price: 7.99, emoji: '🍍' }
+                    ]
+                };
+                
+                const response = new Response(JSON.stringify(testData.products), {
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                await cache.put('/api/products', response);
+                logEvent('Dados de teste adicionados ao cache', 'success');
+                checkCaches();
+            } catch (error) {
+                logEvent(`Erro ao adicionar dados ao cache: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkIndexedDB() {
+            try {
+                const request = indexedDB.open('SacolaoDigitalDB', 1);
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const status = document.getElementById('indexedDBStatus');
+                    const stores = Array.from(db.objectStoreNames);
+                    
+                    if (stores.length > 0) {
+                        status.innerHTML = `<strong>✅ IndexedDB ativo</strong><br>Stores: ${stores.join(', ')}`;
+                        logEvent('IndexedDB verificado com sucesso');
+                    } else {
+                        status.innerHTML = '<strong>❌ Nenhum store encontrado no IndexedDB</strong>';
+                    }
+                    db.close();
+                };
+                request.onerror = () => {
+                    logEvent('Erro ao acessar IndexedDB', 'error');
+                };
+            } catch (error) {
+                logEvent(`Erro: ${error.message}`, 'error');
+            }
+        }
+
+        async function addTestProducts() {
+            try {
+                const request = indexedDB.open('SacolaoDigitalDB', 1);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains('products')) {
+                        const store = db.createObjectStore('products', { keyPath: 'id' });
+                        store.createIndex('category', 'category', { unique: false });
+                    }
+                };
+                
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction(['products'], 'readwrite');
+                    const store = tx.objectStore('products');
+                    
+                    const products = [
+                        { id: '1', name: 'Alface Americana', price: 2.99, emoji: '🥬', category: 'verduras' },
+                        { id: '2', name: 'Tomate Italiano', price: 5.99, emoji: '🍅', category: 'legumes' },
+                        { id: '3', name: 'Morango', price: 8.99, emoji: '🍓', category: 'frutas' },
+                        { id: '4', name: 'Cenoura', price: 3.99, emoji: '🥕', category: 'legumes' }
+                    ];
+                    
+                    products.forEach(product => {
+                        product.updated = Date.now();
+                        store.put(product);
+                    });
+                    
+                    tx.oncomplete = () => {
+                        logEvent('Produtos de teste adicionados ao IndexedDB', 'success');
+                        localStorage.setItem('lastSyncTime', new Date().toISOString());
+                        db.close();
+                    };
+                };
+            } catch (error) {
+                logEvent(`Erro ao adicionar produtos: ${error.message}`, 'error');
+            }
+        }
+
+        function testWhatsApp() {
+            const phone = '5511999999999';
+            const message = encodeURIComponent('Teste: Olá! Gostaria de fazer um pedido.');
+            const url = `https://wa.me/${phone}?text=${message}`;
+            logEvent(`WhatsApp URL gerada: ${url}`, 'success');
+            if (confirm('Abrir WhatsApp em nova aba?')) {
+                window.open(url, '_blank');
+            }
+        }
+
+        function testSeasonalProducts() {
+            const month = new Date().getMonth();
+            let season;
+            if (month >= 0 && month <= 2) season = 'Verão';
+            else if (month >= 3 && month <= 5) season = 'Outono';
+            else if (month >= 6 && month <= 8) season = 'Inverno';
+            else season = 'Primavera';
+            
+            logEvent(`Estação atual: ${season} (mês ${month + 1})`, 'success');
+        }
+
+        function testPriceFormat() {
+            const prices = [4.99, 12.50, 3.00, 25.90];
+            const formatted = prices.map(p => `R$ ${p.toFixed(2).replace('.', ',')}`);
+            logEvent(`Preços formatados: ${formatted.join(', ')}`, 'success');
+        }
+
+        function toggleOffline() {
+            alert('Para simular offline:\n1. Abra DevTools (F12)\n2. Vá para Network/Rede\n3. Marque "Offline" ou escolha "Slow 3G"');
+            logEvent('Instruções para modo offline exibidas');
+        }
+
+        function clearLog() {
+            document.getElementById('eventLog').innerHTML = '';
+            logEvent('Log limpo');
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            updateConnectionStatus();
+            checkServiceWorker();
+            checkCaches();
+            checkIndexedDB();
+            logEvent('Página de teste carregada');
+        });
+
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+
+        // Service Worker messages
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', event => {
+                logEvent(`SW Message: ${JSON.stringify(event.data)}`);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { ShoppingCart, Search, User, Menu, X } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { useCart } from '@/contexts/CartContext'
-import Logo from '@/components/Logo'
+import Image from 'next/image'
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -46,7 +46,13 @@ export default function Header() {
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           <Link href="/" className="flex items-center gap-3">
-            <Logo className="h-10 w-10" />
+            <Image
+              src="/icons/icon-72x72.png"
+              alt="Super Sacolão Logo"
+              width={40}
+              height={40}
+              className="rounded-lg bg-white p-1"
+            />
             <span className="text-2xl font-bold">Super Sacolão</span>
           </Link>
 
@@ -116,11 +122,7 @@ export default function Header() {
             onClick={() => setIsMenuOpen(!isMenuOpen)}
             aria-label="Toggle menu"
           >
-            {isMenuOpen ? (
-              <X className="h-6 w-6" />
-            ) : (
-              <Menu className="h-6 w-6" />
-            )}
+            {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
 
